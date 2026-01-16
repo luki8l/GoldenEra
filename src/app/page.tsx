@@ -3,12 +3,23 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import Link from 'next/link';
-import { ArrowRight, Trophy, Flame, Calendar, Dumbbell, LogOut, Loader2, Play } from 'lucide-react';
+import { ArrowRight, Trophy, Flame, Calendar, Dumbbell, LogOut, Loader2, Play, Plus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useWorkoutStore } from '@/store/useWorkoutStore';
 import { formatDistanceToNow, subDays, isSameDay, parseISO, startOfDay, differenceInDays } from 'date-fns';
 import { useRouter } from 'next/navigation';
+import RoutineList from '@/components/routines/RoutineList';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
@@ -27,6 +38,8 @@ export default function DashboardPage() {
   // Store state for Resume button
   const workoutStatus = useWorkoutStore(s => s.status);
   const activeWorkoutId = useWorkoutStore(s => s.workoutId);
+
+  const [isDiscardDialogOpen, setIsDiscardDialogOpen] = useState(false);
 
   useEffect(() => {
     async function loadDashboardData() {
@@ -202,6 +215,16 @@ export default function DashboardPage() {
                 )}
               </Button>
             </Link>
+            {workoutStatus === 'active' && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="col-span-2 text-muted-foreground w-full h-8"
+                onClick={() => setIsDiscardDialogOpen(true)}
+              >
+                Discard Active Session
+              </Button>
+            )}
             <Link href="/gyms">
               <Button variant="outline" className="w-full">
                 Manage Gyms
@@ -216,39 +239,103 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* Stats Overview */}
-      <div className="grid grid-cols-2 gap-4">
-        <StatsCard icon={Trophy} label="Workouts" value={stats.totalWorkouts.toString()} />
-        <StatsCard icon={Flame} label="Streak" value={`${stats.streak} Days`} />
-        <StatsCard icon={Calendar} label="Last Session" value={stats.lastSession} />
-        <StatsCard icon={Dumbbell} label="Vol (7d)" value={`${stats.volume7d}k`} />
-      </div>
+      <Dialog open={isDiscardDialogOpen} onOpenChange={setIsDiscardDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Discard Active Session?</DialogTitle>
+            <DialogDescription>
+              This will permanently delete the current tracking session. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDiscardDialogOpen(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={() => {
+              useWorkoutStore.getState().resetWorkout();
+              setIsDiscardDialogOpen(false);
+            }}>Yes, Discard</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      {/* Recent Activity Chart */}
-      <div className="bg-card border rounded-lg p-5">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="font-semibold">Activity (Last 7 Days)</h3>
-          <span className="text-xs text-muted-foreground bg-secondary px-2 py-1 rounded">Volume Load</span>
-        </div>
-        <div className="h-32 flex items-end gap-2">
-          {stats.activityData.map((h, i) => (
-            <div key={i} className="flex-1 flex flex-col justify-end group relative">
-              {/* Tooltipish */}
-              <div className="opacity-0 group-hover:opacity-100 absolute -top-8 left-1/2 -translate-x-1/2 bg-popover text-popover-foreground text-[10px] px-2 py-1 rounded shadow-sm whitespace-nowrap transition-opacity">
-                {h}% Max
-              </div>
-              <div
-                className={`w-full rounded-t-sm transition-all duration-500 ease-out ${h > 0 ? 'bg-primary' : 'bg-primary/10'}`}
-                style={{ height: `${Math.max(h, 4)}%` }}
-              ></div>
+
+
+      <Dialog open={isDiscardDialogOpen} onOpenChange={setIsDiscardDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Discard Active Session?</DialogTitle>
+            <DialogDescription>
+              This will permanently delete the current tracking session. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDiscardDialogOpen(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={() => {
+              useWorkoutStore.getState().resetWorkout();
+              setIsDiscardDialogOpen(false);
+            }}>Yes, Discard</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Tabs defaultValue="overview" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 mb-4">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="routines">Routines</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="space-y-6">
+          {/* Stats Overview */}
+          <div className="grid grid-cols-2 gap-4">
+            <StatsCard icon={Trophy} label="Workouts" value={stats.totalWorkouts.toString()} />
+            <StatsCard icon={Flame} label="Streak" value={`${stats.streak} Days`} />
+            <StatsCard icon={Calendar} label="Last Session" value={stats.lastSession} />
+            <StatsCard icon={Dumbbell} label="Vol (7d)" value={`${stats.volume7d}k`} />
+          </div>
+
+          {/* Recent Activity Chart */}
+          <div className="bg-card border rounded-lg p-5">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-semibold">Activity (Last 7 Days)</h3>
+              <span className="text-xs text-muted-foreground bg-secondary px-2 py-1 rounded">Volume Load</span>
             </div>
-          ))}
-        </div>
-        <div className="flex justify-between mt-2 text-[10px] text-muted-foreground">
-          <span>7 days ago</span>
-          <span>Today</span>
-        </div>
-      </div>
+            <div className="h-32 flex items-end gap-2">
+              {stats.activityData.map((h, i) => (
+                <div key={i} className="flex-1 flex flex-col justify-end group relative">
+                  <div className="opacity-0 group-hover:opacity-100 absolute -top-8 left-1/2 -translate-x-1/2 bg-popover text-popover-foreground text-[10px] px-2 py-1 rounded shadow-sm whitespace-nowrap transition-opacity">
+                    {h}% Max
+                  </div>
+                  <div
+                    className={`w-full rounded-t-sm transition-all duration-500 ease-out ${h > 0 ? 'bg-primary' : 'bg-primary/10'}`}
+                    style={{ height: `${Math.max(h, 4)}%` }}
+                  ></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="routines" className="space-y-4">
+          <div className="flex justify-between items-center">
+            <h3 className="text-lg font-semibold">My Routines</h3>
+            <Link href="/routines/new">
+              <Button size="sm">
+                <Plus className="w-4 h-4 mr-2" /> New Routine
+              </Button>
+            </Link>
+          </div>
+          <RoutineList onStart={async (routine, gym) => {
+            // Fetch history for smart progression
+            // This is a bit heavy, we might want to optimize or let the store handle fetching
+            // ideally we pass the ENTIRE workout history to the store, but that's already loaded in stats?
+            // No, stats only has summary.
+            // Let's do a quick fetch of last 50 workouts for context.
+            const { data: history } = await supabase.from('workouts').select('*, sets:workout_sets(*)').order('ended_at', { ascending: false }).limit(50);
+
+            useWorkoutStore.getState().startWorkoutFromRoutine(routine, history || [], gym);
+            router.push('/workout');
+          }} />
+        </TabsContent>
+      </Tabs>
 
     </main>
   );

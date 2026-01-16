@@ -617,7 +617,12 @@ export default function ActiveWorkout() {
                     </div>
                 </div>
                 <div className="flex gap-2">
-                    <Button size="sm" variant="destructive" className="text-xs h-8" onClick={() => { if (confirm('Discard session?')) resetWorkout(); }}>Stop</Button>
+                    <Button size="sm" variant="destructive" className="text-xs h-8" onClick={() => {
+                        if (confirm('Discard session?')) {
+                            resetWorkout();
+                            router.push('/');
+                        }
+                    }}>Stop</Button>
                     <Button size="sm" variant="default" className="text-xs h-8" onClick={handleFinish} disabled={isFinishing}>
                         {isFinishing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3 mr-1" />} Finish
                     </Button>

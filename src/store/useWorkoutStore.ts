@@ -14,6 +14,7 @@ interface WorkoutActions {
     toggleSetComplete: (setId: string) => void;
     resetWorkout: () => void;
     loadHistorySets: (exerciseId: string, historySets: WorkoutSet[]) => void;
+    startWorkoutFromRoutine: (routine: any, historyWorkouts: any[], gym: Gym) => void;
 }
 
 type WorkoutStore = ActiveWorkoutState & WorkoutActions;
@@ -117,6 +118,91 @@ export const useWorkoutStore = create<WorkoutStore>()(
                 return { sets: [...state.sets, ...newSets] };
             }),
 
+            startWorkoutFromRoutine: (routine, historyWorkouts, gym) => set((state) => {
+                const newExercises: Exercise[] = [];
+                const newSets: WorkoutSet[] = [];
+                const workoutId = generateId();
+
+                // 1. Sort and process routine exercises
+                const sortedRoutineExercises = (routine.routine_exercises || []).sort((a: any, b: any) => a.order - b.order);
+
+                sortedRoutineExercises.forEach((re: any) => {
+                    const exerciseId = re.exercise_id;
+                    const exercise = re.exercise;
+                    if (!exercise) return;
+
+                    // Add to exercises list if not exists
+                    if (!newExercises.find(e => e.id === exerciseId)) {
+                        newExercises.push(exercise);
+                    }
+
+                    // 2. Smart Progression Logic
+                    // Find the last time this user did this exercise
+                    let lastWeight = 0;
+                    let lastReps = 0;
+
+                    // Find most recent set for this exercise in history
+                    // historyWorkouts is expected to be descending by date
+                    // We scan workouts -> sets
+                    for (const w of historyWorkouts) {
+                        const matchingSet = w.sets?.find((s: any) => s.exercise_id === exerciseId);
+                        if (matchingSet) {
+                            // Found the most recent session with this exercise. 
+                            // Take the heaviest set? Or the last set? Usually last "working" set.
+                            // Let's take the first set found in that workout (assuming somewhat representative) or max weight.
+                            // Let's take specific sets if we can match them 1:1, but for now, just taking the "best" known values as a default.
+                            lastWeight = matchingSet.weight;
+                            lastReps = matchingSet.reps;
+                            break;
+                        }
+                    }
+
+                    // 3. Generate Sets
+                    // Check if we have detailed sets in the routine
+                    let specificSets = Array.isArray(re.sets) && re.sets.length > 0 ? re.sets : null;
+
+                    if (specificSets) {
+                        // Use the specific definitions from the builder
+                        specificSets.forEach((s: any, idx: number) => {
+                            newSets.push({
+                                id: generateId(),
+                                workout_id: workoutId,
+                                exercise_id: exerciseId,
+                                gym_id: gym.id,
+                                set_number: idx + 1,
+                                weight: lastWeight, // Still pre-fill weight from history if available
+                                reps: parseInt(s.reps) || lastReps || 0, // Use target reps from builder, fallback to history
+                                completed_at: null,
+                                set_type: s.type || 'normal', // Warmup, etc.
+                            });
+                        });
+                    } else {
+                        // Fallback to default 3 sets if no details
+                        [1, 2, 3].forEach((_, idx) => {
+                            newSets.push({
+                                id: generateId(),
+                                workout_id: workoutId,
+                                exercise_id: exerciseId,
+                                gym_id: gym.id,
+                                set_number: idx + 1,
+                                weight: lastWeight,
+                                reps: lastReps,
+                                completed_at: null,
+                                set_type: 'normal',
+                            });
+                        });
+                    }
+                });
+
+                return {
+                    workoutId,
+                    exercises: newExercises,
+                    sets: newSets,
+                    status: 'active',
+                    gym, // Set the active gym
+                    coopContext: undefined
+                };
+            }),
         }),
         {
             name: 'ironlog-active-workout',

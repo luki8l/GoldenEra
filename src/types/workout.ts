@@ -59,3 +59,19 @@ export type ActiveWorkoutState = {
     remoteWorkoutId?: string;
   };
 };
+
+export type Routine = {
+  id: string;
+  user_id: string;
+  name: string;
+  notes?: string;
+};
+
+export type RoutineExercise = {
+  id: string;
+  routine_id: string;
+  exercise_id: string;
+  order: number;
+  sets: any[]; // JSONB
+  exercise?: Exercise; // Joined
+};
